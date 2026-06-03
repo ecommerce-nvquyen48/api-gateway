@@ -1,0 +1,147 @@
+server:
+  port: 4301
+
+spring:
+  application:
+    name: api-gateway
+
+#  cloud:
+#    gateway:
+#      routes:
+#        - id: order-service
+#          uri: lb://order-service
+#          predicates:
+#            - Path=/api/v1/orders/**
+#
+#        - id: product-service
+#          uri: lb://product-service
+#          predicates:
+#            - Path=/api/v1/products/**
+#
+#        - id: auth-service
+#          uri: lb://auth-service
+#          predicates:
+#            - Path=/api/auth/**
+#
+#        - id: inventory-service
+#          uri: lb://inventory-service
+#          predicates:
+#            - Path=/api/v1/inventories/**
+#
+#        - id: notification-service
+#          uri: lb://notification-service
+#          predicates:
+#            - Path=/api/v1/notifications/**
+
+  cloud:
+    gateway:
+      routes:
+
+        # AUTH
+        - id: auth-service-api
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+
+        - id: auth-service-swagger
+          uri: lb://auth-service
+          predicates:
+            - Path=/auth/v3/api-docs
+          filters:
+            - RewritePath=/auth/(?<segment>.*), /${segment}
+
+
+        # ORDER
+        - id: order-service-api
+          uri: lb://order-service
+          predicates:
+            - Path=/api/v1/orders/**
+
+        - id: order-service-swagger
+          uri: lb://order-service
+          predicates:
+            - Path=/order/v3/api-docs
+          filters:
+            - RewritePath=/order/(?<segment>.*), /${segment}
+
+
+        # PRODUCT
+        - id: product-service-api
+          uri: lb://product-service
+          predicates:
+            - Path=/api/v1/products/**
+
+        - id: product-service-swagger
+          uri: lb://product-service
+          predicates:
+            - Path=/product/v3/api-docs
+          filters:
+            - RewritePath=/product/(?<segment>.*), /${segment}
+
+
+        # INVENTORY
+        - id: inventory-service-api
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/v1/inventories/**
+
+        - id: inventory-service-swagger
+          uri: lb://inventory-service
+          predicates:
+            - Path=/inventory/v3/api-docs
+          filters:
+            - RewritePath=/inventory/(?<segment>.*), /${segment}
+
+
+        # NOTIFICATION
+        - id: notification-service-api
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/v1/notifications/**
+
+        - id: notification-service-swagger
+          uri: lb://notification-service
+          predicates:
+            - Path=/notification/v3/api-docs
+          filters:
+            - RewritePath=/notification/(?<segment>.*), /${segment}
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8889/realms/iamquyen
+          jwk-set-uri: http://localhost:8889/realms/iamquyen/protocol/openid-connect/certs
+
+
+
+logging:
+  level:
+    root: info
+    org.springframework.security: debug
+#    org.springframework.cloud.gateway: debug
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8765/eureka/
+
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: auth-service
+        url: /auth/v3/api-docs
+
+      - name: order-service
+        url: /order/v3/api-docs
+
+      - name: product-service
+        url: /product/v3/api-docs
+
+      - name: inventory-service
+        url: /inventory/v3/api-docs
+
+      - name: notification-service
+        url: /notification/v3/api-docs
+

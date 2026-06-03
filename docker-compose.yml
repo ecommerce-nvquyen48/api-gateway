@@ -1,0 +1,142 @@
+version: '3.0'
+
+services:
+  mysql-v2:
+    image: mysql:8.0
+    ports:
+      - "3310:3306"
+    environment:
+      MYSQL_DATABASE: "keycloak_v2"
+      MYSQL_ROOT_PASSWORD: "123456"
+    volumes:
+      - mysql-data-v2:/var/lib/mysql
+    networks:
+      - backend-network-v2
+
+  redis-v2:
+    image: redis:7.0-alpine
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data-v2:/data
+    command: redis-server --appendonly yes
+    networks:
+      - backend-network-v2
+
+  redis-insight-v2:
+    image: redislabs/redisinsight:1.14.0
+    ports:
+      - "8002:8001"
+    volumes:
+      - redis-insight-data-v2:/data
+    depends_on:
+      - redis-v2
+    networks:
+      - backend-network-v2
+
+  zookeeper-v2:
+    image: wurstmeister/zookeeper
+    ports:
+      - "2182:2181"
+    networks:
+      - backend-network-v2
+
+  kafka-v2:
+    image: wurstmeister/kafka
+    ports:
+      - "9093:9092"
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-v2:2181
+      KAFKA_ADVERTISED_LISTENERS: INSIDE://kafka-v2:29092,OUTSIDE://127.0.0.1:9093
+      KAFKA_LISTENERS: INSIDE://:29092,OUTSIDE://:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INSIDE:PLAINTEXT,OUTSIDE:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INSIDE
+    depends_on:
+      - zookeeper-v2
+    volumes:
+      - kafka-data-v2:/var/lib/kafka
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - backend-network-v2
+
+  kafka-ui-v2:
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8082:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-v2:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper-v2:2181
+    networks:
+      - backend-network-v2
+
+  keycloak-v2:
+    image: quay.io/keycloak/keycloak:22.0.5
+    environment:
+      KC_DB: mysql
+      KC_DB_URL_HOST: mysql-v2
+      KC_DB_URL_PORT: 3306
+      KC_DB_URL_DATABASE: keycloak_v2
+      KC_DB_USERNAME: root
+      KC_DB_PASSWORD: 123456
+      KC_HOSTNAME: localhost
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: password
+    command: start-dev
+    ports:
+      - "8889:8080"
+    depends_on:
+      - mysql-v2
+    networks:
+      - backend-network-v2
+
+  elasticsearch-v2:
+    image: elasticsearch:7.17.10
+    ports:
+      - "9201:9200"
+      - "9301:9300"
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    networks:
+      - backend-network-v2
+
+  logstash-v2:
+    image: logstash:7.17.10
+    ports:
+      - "5045:5044"
+    volumes:
+      - ./logstash/config:/usr/share/logstash/pipeline
+    environment:
+      LS_JAVA_OPTS: "-Xms256m -Xmx256m"
+    depends_on:
+      - elasticsearch-v2
+    networks:
+      - backend-network-v2
+
+  kibana-v2:
+    image: kibana:7.17.10
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch-v2:9200
+    ports:
+      - "5602:5601"
+    depends_on:
+      - elasticsearch-v2
+    networks:
+      - backend-network-v2
+
+
+volumes:
+  mysql-data-v2:
+  kafka-data-v2:
+  redis-data-v2:
+  redis-insight-data-v2:
+
+networks:
+  backend-network-v2:
